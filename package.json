@@ -1,0 +1,18 @@
+{
+  "name": "agenttrust",
+  "private": true,
+  "scripts": {
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy": "hardhat run scripts/deploy.js --network localhost",
+    "agent": "hardhat run scripts/agent.js --network localhost",
+    "setup:sepolia": "node scripts/setup-sepolia.js",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "agent:sepolia": "hardhat run scripts/agent.js --network sepolia",
+    "web": "npx serve web"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "5.0.0",
+    "hardhat": "^2.30.0"
+  }
+}

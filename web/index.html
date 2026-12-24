@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentTrust</title>
+<style>
+:root{color-scheme:light dark;--line:#8886}
+body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:auto;padding:20px}
+input{width:100%;box-sizing:border-box;padding:9px;margin:4px 0;font:inherit}
+button{padding:8px 14px;font:inherit;margin-right:6px}
+dt{opacity:.7}dd{margin:0 0 8px;font-size:1.3rem}
+li{border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+</style>
+<h1>AgentTrust</h1><p>Your agent spends only what you allow.</p>
+<input id="addr" placeholder="Wallet contract address"><button id="load">Connect and load</button> <a id="scan" target="_blank" rel="noopener" hidden>View on Etherscan</a>
+<p id="msg" role="status"></p>
+<dl><dt>Balance</dt><dd id="bal">–</dd><dt>Spent today</dt><dd id="spent">–</dd><dt>Agent</dt><dd id="ag">–</dd><dt>Permission ends</dt><dd id="exp">–</dd></dl>
+<input id="rec" placeholder="Recipient address">
+<button id="allow">Allow recipient</button><button id="block">Block recipient</button><button id="revoke">Revoke agent</button>
+<h2>Payments</h2><ul id="log"></ul>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+<script>
+const abi=["function agent() view returns(address)","function expiry() view returns(uint256)",
+"function dailyLimit() view returns(uint256)",
+"function spentOn(uint256) view returns(uint256)","function setRecipient(address,bool)","function revoke()",
+"event Paid(address indexed to,uint256 amount,string memo)"];
+const RPC="https://ethereum-sepolia-rpc.publicnode.com",SEPOLIA=11155111n;
+let w,p,demo;// demo: the hosted Sepolia deployment, if there is one
+const $=id=>document.getElementById(id),f=ethers.formatEther;
+async function run(fn){try{$("msg").textContent="Working…";await fn();$("msg").textContent="Done"}
+catch(e){$("msg").textContent=e.shortMessage||e.message}}
+async function refresh(){
+  const day=BigInt((await p.getBlock("latest")).timestamp)/86400n;
+  $("bal").textContent=f(await p.getBalance(w.target))+" ETH";
+  $("spent").textContent=f(await w.spentOn(day))+" of "+f(await w.dailyLimit())+" ETH";
+  const a=await w.agent();$("ag").textContent=a===ethers.ZeroAddress?"Revoked":a.slice(0,10)+"…";
+  $("exp").textContent=new Date(Number(await w.expiry())*1000).toLocaleString();
+  const ev=await payments();$("log").replaceChildren(...ev.reverse().map(x=>{
+    const li=document.createElement("li");li.textContent=`${f(x.args.amount)} ETH to ${x.args.to}: ${x.args.memo}`;return li}));
+}
+// Public endpoints limit how many blocks one search covers, so search in steps
+async function payments(){
+  const end=await p.getBlockNumber(),known=demo&&w.target.toLowerCase()===demo.wallet.toLowerCase(),out=[];
+  for(let b=known?demo.block:Math.max(0,end-5000);b<=end;b+=45000)
+    out.push(...await w.queryFilter("Paid",b,Math.min(b+44999,end)));
+  return out}
+async function showLink(){const on=(await p.getNetwork()).chainId===SEPOLIA;$("scan").hidden=!on;
+  if(on)$("scan").href="https://sepolia.etherscan.io/address/"+w.target}
+$("load").onclick=()=>run(async()=>{
+  if(!window.ethereum)throw Error("Install MetaMask, then reload.");
+  const a=$("addr").value.trim();if(!ethers.isAddress(a))throw Error("Enter a valid wallet contract address.");
+  if(demo&&a.toLowerCase()===demo.wallet.toLowerCase())
+    await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:"0xaa36a7"}]});
+  const bp=new ethers.BrowserProvider(window.ethereum),s=await bp.getSigner();
+  if(await bp.getCode(a)==="0x")throw Error("No contract at this address on the selected network.");
+  p=bp;w=new ethers.Contract(a,abi,s);await showLink();await refresh()});
+const act=fn=>()=>run(async()=>{if(!w?.runner?.sendTransaction)throw Error("Connect and load first.");await(await fn()).wait();await refresh()});
+$("allow").onclick=act(()=>w.setRecipient($("rec").value.trim(),true));
+$("block").onclick=act(()=>w.setRecipient($("rec").value.trim(),false));
+$("revoke").onclick=act(()=>w.revoke());
+// Hosted demo: show the Sepolia wallet read-only, without needing MetaMask
+(async()=>{const r=await fetch("sepolia.json").catch(()=>null);if(!r?.ok)return;
+  demo=await r.json();$("addr").value=demo.wallet;
+  await run(async()=>{p=new ethers.JsonRpcProvider(RPC,11155111,{staticNetwork:true});
+    w=new ethers.Contract(demo.wallet,abi,p);await showLink();await refresh()})})();
+</script>
