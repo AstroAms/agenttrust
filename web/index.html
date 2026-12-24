@@ -1,125 +1,237 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="On-chain spending permissions for AI agents.">
-<title>AgentTrust</title>
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#f5f7fa,#10151d);--card:light-dark(#fff,#19212c);--line:light-dark(#d5dce5,#303b4a);
---muted:light-dark(#526071,#a3afbf);--accent:light-dark(#1959c4,#8ab4ff);--on:light-dark(#fff,#0c1a33);--bad:light-dark(#b3261e,#ff9d94);--good:light-dark(#17703a,#7ad69b)}
-*{box-sizing:border-box}
-body{font:16px/1.5 system-ui,sans-serif;max-width:800px;margin:auto;padding:32px 20px;background:var(--bg)}
-h1{margin:0;font-size:2rem;line-height:1.2}h2{margin:0 0 12px;font-size:1.15rem}
-header p{margin:4px 0 24px;color:var(--muted)}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:16px}
-label{display:block;font-weight:600;margin-bottom:6px}
-input{width:100%;padding:10px 12px;font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
-button{padding:9px 16px;font:inherit;font-weight:600;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer}
-button:hover{border-color:currentColor}
-#load{background:var(--accent);border-color:var(--accent);color:var(--on)}#revoke{color:var(--bad);border-color:var(--bad);margin-left:auto}
-a{color:var(--accent)}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#msg{margin:12px 0 0;min-height:1.5em;color:var(--muted);overflow-wrap:anywhere}#msg.error{color:var(--bad)}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;margin:0}
-dt{color:var(--muted)}dd{margin:0;font-size:1.3rem;font-weight:600;font-variant-numeric:tabular-nums}
-#ag.active{color:var(--good)}#ag.revoked{color:var(--bad)}
-ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}li:first-child{border:0}
-li small{display:block;color:var(--muted)}footer{color:var(--muted)}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="On-chain spending permissions for AI agents.">
+  <title>AgentTrust — On-Chain Spending Permissions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<header><h1>AgentTrust</h1><p>Your agent spends only what you allow.</p></header>
-<main>
-<section>
-  <label for="addr">Wallet contract address</label>
-  <input id="addr" placeholder="0x…" autocomplete="off" spellcheck="false">
-  <div class="row"><button id="load">Connect and load</button><a id="scan" target="_blank" rel="noopener" hidden>View on Etherscan</a></div>
-  <p id="msg" role="status"></p>
-</section>
-<section>
-  <h2>Overview</h2>
-  <dl>
-    <div><dt>Balance</dt><dd id="bal">–</dd></div>
-    <div><dt>Spent today</dt><dd id="spent">–</dd></div>
-    <div><dt>Agent</dt><dd id="ag">–</dd></div>
-    <div><dt>Permission ends</dt><dd id="exp">–</dd></div>
-  </dl>
-</section>
-<section>
-  <h2>Owner controls</h2>
-  <label for="rec">Recipient address</label>
-  <input id="rec" placeholder="0x…" autocomplete="off" spellcheck="false">
-  <div class="row"><button id="allow">Allow recipient</button><button id="block">Block recipient</button><button id="revoke">Revoke agent</button></div>
-</section>
-<section><h2>Payments</h2><ul id="log"><li>No wallet loaded.</li></ul></section>
-</main>
-<footer>Unaudited prototype for test networks only. <a href="https://github.com/AstroAms/agenttrust">Source code</a></footer>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
-<script>
-const abi=["function agent() view returns(address)","function expiry() view returns(uint256)",
-"function dailyLimit() view returns(uint256)","function spentOn(uint256) view returns(uint256)",
-"function setRecipient(address,bool)","function revoke()",
-"event Paid(address indexed to,uint256 amount,string memo)"];
-const RPC="https://ethereum-sepolia-rpc.publicnode.com",SEPOLIA=11155111n;
-const LOCAL=["localhost","127.0.0.1"].includes(location.hostname);
-let w,p,demo; // demo: the hosted deployment, if there is one
-const $=id=>document.getElementById(id),f=ethers.formatEther;
-const short=a=>a.slice(0,6)+"…"+a.slice(-4);
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <a class="brand" href="#top" aria-label="AgentTrust home">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="19" height="19" stroke="#172B3A" stroke-width="1.5"/>
+          <path d="M12 6.5V17.5" stroke="#172B3A" stroke-width="1.5"/>
+          <path d="M7.5 12H16.5" stroke="#A47750" stroke-width="1.5"/>
+        </svg>
+        <span>AgentTrust</span>
+      </a>
 
-function say(text,error=false){$("msg").textContent=text;$("msg").className=error?"error":""}
-async function run(fn){
-  try{say("Working…");await fn();say("Done")}
-  catch(e){say(e.message==="Failed to fetch"?"Can't reach the blockchain. Your network may block it: try another connection.":e.data===ethers.id("NotOwner()").slice(0,10)?"Only the wallet's owner can do this. Switch account in MetaMask.":e.shortMessage||e.message,true)}
-}
-async function refresh(){
-  const day=BigInt((await p.getBlock("latest")).timestamp)/86400n;
-  $("bal").textContent=f(await p.getBalance(w.target))+" ETH";
-  $("spent").textContent=f(await w.spentOn(day))+" of "+f(await w.dailyLimit())+" ETH";
-  const a=await w.agent(),revoked=a===ethers.ZeroAddress;
-  $("ag").textContent=revoked?"Revoked":short(a);$("ag").className=revoked?"revoked":"active";
-  $("exp").textContent=new Date(Number(await w.expiry())*1000).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
-  const items=(await payments()).reverse().map(x=>{
-    const li=document.createElement("li"),to=document.createElement("small");
-    li.textContent=`${f(x.args.amount)} ETH: ${x.args.memo}`;to.textContent="To "+x.args.to;li.append(to);return li});
-  if(!items.length){const li=document.createElement("li");li.textContent="No payments yet.";items.push(li)}
-  $("log").replaceChildren(...items);
-}
-// Public endpoints limit how many blocks one search covers, so search in steps
-async function payments(){
-  const end=await p.getBlockNumber(),known=demo&&w.target.toLowerCase()===demo.wallet.toLowerCase(),out=[];
-  for(let b=known?demo.block:Math.max(0,end-5000);b<=end;b+=45000)
-    out.push(...await w.queryFilter("Paid",b,Math.min(b+44999,end)));
-  return out;
-}
-async function showLink(){
-  const on=(await p.getNetwork()).chainId===SEPOLIA;$("scan").hidden=!on;
-  if(on)$("scan").href="https://sepolia.etherscan.io/address/"+w.target;
-}
-$("load").onclick=()=>run(async()=>{
-  if(!window.ethereum)throw Error("Install MetaMask, then reload.");
-  const a=$("addr").value.trim();if(!ethers.isAddress(a))throw Error("Enter a valid wallet contract address.");
-  if(demo&&a.toLowerCase()===demo.wallet.toLowerCase())
-    await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:"0xaa36a7"}]});
-  const bp=new ethers.BrowserProvider(window.ethereum),s=await bp.getSigner();
-  if(await bp.getCode(a)==="0x")throw Error("No contract at this address on the selected network.");
-  p=bp;w=new ethers.Contract(a,abi,s);await showLink();await refresh();
-});
-const act=fn=>()=>run(async()=>{
-  if(!w?.runner?.sendTransaction)throw Error("Connect and load first.");
-  await(await fn()).wait();await refresh();
-});
-$("allow").onclick=act(()=>w.setRecipient($("rec").value.trim(),true));
-$("block").onclick=act(()=>w.setRecipient($("rec").value.trim(),false));
-$("revoke").onclick=act(()=>w.revoke());
-// Hosted demo: show the live wallet read-only, without needing MetaMask
-(async()=>{
-  if(LOCAL)return;
-  const r=await fetch("sepolia.json").catch(()=>null);if(!r?.ok)return;
-  demo=await r.json();$("addr").value=demo.wallet;
-  await run(async()=>{p=new ethers.JsonRpcProvider(RPC,11155111,{staticNetwork:true});
-    w=new ethers.Contract(demo.wallet,abi,p);await showLink();await refresh()});
-})();
-</script>
+      <nav class="nav" aria-label="Primary sections">
+        <a href="#overview">Overview</a>
+        <a href="#controls">Controls</a>
+        <a href="#payments">Payments</a>
+      </nav>
+
+      <div class="masthead-meta">
+        <span id="conn-pill" class="status-pill" aria-live="polite">Wallet disconnected</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="container intro-grid">
+        <div>
+          <p class="eyebrow">On-chain custody &amp; policy</p>
+          <h1 id="page-title">AgentTrust</h1>
+          <p class="intro-lead">
+            Your agent spends only what you allow. Enforced directly by the wallet contract, outside the agent prompt.
+          </p>
+        </div>
+
+        <div class="connect-panel">
+          <label class="field-label" for="addr">
+            <span>Wallet contract address</span>
+            <span class="field-hint">EVM address</span>
+          </label>
+          <div class="input-group">
+            <input
+              id="addr"
+              type="text"
+              placeholder="0x…"
+              autocomplete="off"
+              spellcheck="false"
+            >
+            <button id="load" class="btn-primary" type="button">Connect and load</button>
+          </div>
+          <div class="connect-footer">
+            <p id="msg" role="status" aria-live="polite">Enter a deployed AgentWallet address to connect.</p>
+            <div class="connect-links">
+              <button id="switch-net" class="btn-link" type="button" hidden>Switch to Sepolia</button>
+              <a id="scan" class="scan-link" target="_blank" rel="noopener noreferrer" hidden>
+                View on Etherscan
+                <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="overview" aria-labelledby="overview-heading">
+      <div class="container">
+        <div class="band-header">
+          <div class="band-title-wrap">
+            <span class="band-index">01</span>
+            <h2 id="overview-heading">Overview</h2>
+          </div>
+          <span id="contract-meta" class="band-meta">No contract loaded</span>
+        </div>
+
+        <div class="metrics-ledger" role="region" aria-label="Contract overview metrics">
+          <div class="metric-row metric-row--primary">
+            <div class="metric-cell metric-cell--hero">
+              <div class="metric-label">Balance</div>
+              <div class="metric-value metric-value--hero" id="bal">–</div>
+              <p class="metric-sub">Vault funds held by contract</p>
+            </div>
+
+            <div class="metric-cell metric-cell--hero">
+              <div class="metric-label-row">
+                <div class="metric-label">Spent today</div>
+                <span id="spend-pct" class="metric-pct mono">–</span>
+              </div>
+              <div class="metric-value metric-value--hero" id="spent">–</div>
+              <p class="metric-sub" id="spent-limit">UTC daily spending window</p>
+              <div class="meter-track" aria-hidden="true">
+                <div id="spend-meter" class="meter-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-row metric-row--secondary">
+            <div class="metric-cell metric-cell--compact">
+              <div class="metric-label">Agent</div>
+              <div class="metric-inline">
+                <div class="metric-value agent-status" id="ag">–</div>
+                <span class="metric-sub metric-sub--inline" id="ag-addr">Execution authority</span>
+              </div>
+            </div>
+
+            <div class="metric-cell metric-cell--compact">
+              <div class="metric-label">Permission ends</div>
+              <div class="metric-inline">
+                <div class="metric-value is-date" id="exp">–</div>
+                <span class="metric-sub metric-sub--inline">On-chain expiry</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="controls" aria-labelledby="controls-heading">
+      <div class="container">
+        <div class="band-header">
+          <div class="band-title-wrap">
+            <span class="band-index">02</span>
+            <h2 id="controls-heading">Owner controls</h2>
+          </div>
+          <span id="role-meta" class="band-meta">Contract not loaded</span>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-block control-block--policy">
+            <div>
+              <h3 class="control-title">Recipient permissions</h3>
+              <p class="control-desc">
+                Allow or block destination addresses. Payments to any address not on the allowlist are rejected by the contract.
+              </p>
+              <label class="field-label" for="rec">
+                <span>Recipient address</span>
+                <span class="field-hint">setRecipient</span>
+              </label>
+              <div class="address-field">
+                <span class="address-prefix" aria-hidden="true">To</span>
+                <input
+                  id="rec"
+                  type="text"
+                  placeholder="0x…"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-describedby="rec-hint"
+                >
+              </div>
+              <p id="rec-hint" class="field-feedback">Owner wallet required to modify permissions.</p>
+            </div>
+            <div class="control-actions">
+              <button id="allow" class="btn-allow" type="button">Allow recipient</button>
+              <button id="block" class="btn-block" type="button">Block recipient</button>
+            </div>
+          </div>
+
+          <div class="control-block control-block--revoke">
+            <div>
+              <p class="revoke-kicker">Emergency action</p>
+              <h3 class="control-title">Revoke agent</h3>
+              <p class="control-desc">
+                Immediately terminates the current agent’s spending authority by setting the authorized address to zero on-chain.
+              </p>
+            </div>
+            <div class="revoke-footer">
+              <span class="revoke-note">Permanent &amp; irreversible</span>
+              <button id="revoke" class="btn-revoke" type="button">Revoke agent</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="payments" aria-labelledby="payments-heading">
+      <div class="container">
+        <div class="band-header">
+          <div class="band-title-wrap">
+            <span class="band-index">03</span>
+            <h2 id="payments-heading">Payments</h2>
+          </div>
+          <span id="pay-count" class="band-meta">0 entries</span>
+        </div>
+
+        <div class="ledger-surface">
+          <div class="ledger-head" aria-hidden="true">
+            <span class="col-amount">Amount</span>
+            <span>Memo</span>
+            <span>Recipient</span>
+          </div>
+          <ul id="log" class="ledger-list">
+            <li class="ledger-empty">
+              <strong class="ledger-empty-title">No wallet loaded</strong>
+              <span>Connect a deployed AgentWallet contract above to inspect on-chain payments.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Unaudited prototype for test networks only.</span>
+      <a href="https://github.com/AstroAms/agenttrust" target="_blank" rel="noopener noreferrer">Source code</a>
+    </div>
+  </footer>
+
+  <dialog id="revoke-dialog" class="confirm-dialog" aria-labelledby="revoke-dialog-title">
+    <div class="dialog-body">
+      <p class="dialog-eyebrow">Permanent action</p>
+      <h3 id="revoke-dialog-title" class="dialog-title">Revoke agent access?</h3>
+      <p class="dialog-copy">
+        This submits an on-chain transaction that permanently sets the agent address to zero. Future payment requests will be rejected and the agent cannot be restored.
+      </p>
+    </div>
+    <div class="dialog-actions">
+      <button id="revoke-cancel" class="btn-ghost" type="button">Cancel</button>
+      <button id="revoke-confirm" class="btn-revoke" type="button">Confirm revoke</button>
+    </div>
+  </dialog>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
